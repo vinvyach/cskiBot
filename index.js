@@ -50,6 +50,38 @@ if (!token) {
     process.exit(1);
 }
 
+const imagesDir = path.join(__dirname, 'images');
+let imageCursor = 0;
+
+function imageFiles() {
+    if (!fs.existsSync(imagesDir)) {
+        return [];
+    }
+    return fs.readdirSync(imagesDir)
+        .filter(function (name) {
+            return /\.(jpe?g|png|gif|webp)$/i.test(name);
+        })
+        .sort(function (a, b) {
+            return a.localeCompare(b, 'en');
+        });
+}
+
+function nextImagePath() {
+    const files = imageFiles();
+    if (!files.length) {
+        return '';
+    }
+    const name = files[imageCursor % files.length];
+    imageCursor += 1;
+    return path.join(imagesDir, name);
+}
+
+function commandOf(text) {
+    const first = text.trim().split(/\s+/)[0].toLowerCase();
+    const at = first.indexOf('@');
+    return at === -1 ? first : first.slice(0, at);
+}
+
 const bot = new TelegramBot(token, { polling: true });
 
 bot.on('message', function (msg) {
@@ -59,6 +91,19 @@ bot.on('message', function (msg) {
 
     const messageText = msg.text.toLowerCase();
     const chatId = msg.chat.id;
+    const command = commandOf(messageText);
+
+    if (command === 'cski' || command === '/cski') {
+        const photo = nextImagePath();
+        if (!photo) {
+            bot.sendMessage(chatId, 'В папке images нет картинок');
+            return;
+        }
+        bot.sendPhoto(chatId, photo).catch(function (error) {
+            console.error('Не удалось отправить картинку:', safeError(error));
+        });
+        return;
+    }
 
     if (messageText === 'привет' || messageText.startsWith('/start')) {
         bot.sendMessage(chatId, 'Привет я бот');
